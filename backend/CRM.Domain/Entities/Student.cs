@@ -7,4 +7,6 @@ public class Students
     public DateOnly? DateOfBirth { get; set; }
     public string Email { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
+    public int GroupId { get; set; }
+    public Group? Group {get; set;}
 }

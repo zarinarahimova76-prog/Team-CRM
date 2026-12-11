@@ -1,5 +1,5 @@
 namespace CRM.Domain.Entities;
 
-public class Groups
+public class Group
 {
 }
