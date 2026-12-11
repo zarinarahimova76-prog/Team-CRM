@@ -1,4 +1,4 @@
-﻿using CRM.Application.DTOs.Student;
+using CRM.Application.DTOs.Student;
 using CRM.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -44,12 +44,17 @@ public class StudentsController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<StudentResponseDto>> CreateStudent(CreateStudentDto studentDto)
+    public async Task<IActionResult> CreateStudent(CreateStudentDto studentDto)
     {
-        var student = await _studentService.CreateStudentAsync(studentDto);
-        return CreatedAtAction(nameof(GetStudentById), new { id = student.Id }, student);
-    }
+        var created = await _studentService.CreateStudentAsync(studentDto);
 
+        if (!created)
+        {
+            return BadRequest();
+        }
+
+        return Ok("Student created.");
+    }
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateStudent(int id, UpdateStudentDto studentDto)
     {

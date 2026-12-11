@@ -1,4 +1,4 @@
-﻿using CRM.Domain.Entities;
+using CRM.Domain.Entities;
 using CRM.Domain.Filters.StudentFilter;
 
 namespace CRM.Domain.Interfaces;
@@ -11,7 +11,7 @@ public interface IStudentRepository
         int pageSize);
 
     Task<Student?> GetStudentByIdAsync(int id);
-    Task<Student> AddStudentAsync(Student student);
+    Task<bool> AddStudentAsync(Student student);
     Task<bool> UpdateStudentAsync(Student student);
     Task<bool> DeleteStudentAsync(int id);
 }

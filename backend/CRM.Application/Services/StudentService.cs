@@ -1,4 +1,4 @@
-﻿using CRM.Application.DTOs.Student;
+using CRM.Application.DTOs.Student;
 using CRM.Application.Interfaces;
 using CRM.Domain.Entities;
 using CRM.Domain.Filters.StudentFilter;
@@ -63,22 +63,18 @@ public class StudentService : IStudentService
         return studentDto;
     }
 
-    public async Task<StudentResponseDto> CreateStudentAsync(CreateStudentDto studentDto)
+    public async Task<bool> CreateStudentAsync(CreateStudentDto studentDto)
     {
-        var student = new Student
-        {
-            FirstName = studentDto.FirstName.Trim(),
-            LastName = studentDto.LastName.Trim(),
-            DateOfBirth = studentDto.DateOfBirth,
-            Email = studentDto.Email ?? string.Empty,
-            Phone = studentDto.Phone.Trim(),
-            GroupId = studentDto.GroupId
-        };
+        var student = new Student();
+        student.FirstName = studentDto.FirstName.Trim();
+        student.LastName = studentDto.LastName.Trim();
+        student.DateOfBirth = studentDto.DateOfBirth;
+        student.Email = studentDto.Email ?? string.Empty;
+        student.Phone = studentDto.Phone.Trim();
+        student.GroupId = studentDto.GroupId;
 
-        var savedStudent = await _studentRepository.AddStudentAsync(student);
-        return ToResponseDto(savedStudent);
+        return await _studentRepository.AddStudentAsync(student);
     }
-
     public async Task<bool> UpdateStudentAsync(int id, UpdateStudentDto studentDto)
     {
         var student = await _studentRepository.GetStudentByIdAsync(id);
