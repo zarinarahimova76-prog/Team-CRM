@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="CRM.Api/CRM.Api.csproj" />
+  <Project Path="CRM.Application/CRM.Application.csproj" />
+  <Project Path="CRM.Domain/CRM.Domain.csproj" />
+  <Project Path="CRM.Infrastructure/CRM.Infrastructure.csproj" />
+</Solution>

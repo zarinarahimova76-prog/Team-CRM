@@ -1,0 +1,22 @@
+# .NET
+**/bin/
+**/obj/
+*.user
+*.suo
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+
+# Node.js
+node_modules/
+dist/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+secrets.json
+
+# macOS
+.DS_Store
