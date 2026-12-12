@@ -4,3 +4,9 @@ GET {{CRM.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+### Get dashboard summary
+GET {{CRM.Api_HostAddress}}/api/dashboard
+Accept: application/json
+
+###
