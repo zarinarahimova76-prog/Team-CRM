@@ -1,6 +1,6 @@
-namespace CRM.Domain.Entities;
+﻿namespace CRM.Domain.Entities;
 
-public class Students
+public class Student
 {
     public int Id { get; set; }
 
