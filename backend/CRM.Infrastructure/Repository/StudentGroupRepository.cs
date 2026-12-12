@@ -37,14 +37,25 @@ public class StudentGroupRepository(AppDbContext appDbContext):IStudentGroupRepo
         return res;
     }
 
-    public Task<List<StudentGroup>> GetGroups()
+    public async Task<List<StudentGroup>> GetGroups()
     {
-        throw new NotImplementedException();
+        return await appDbContext1.StudentGroups.ToListAsync();
     }
 
-    public Task<bool> UpdateGroup(StudentGroup group)
-    {
-        throw new NotImplementedException();
-    }
+    public async Task<bool> UpdateGroup(StudentGroup group)
+{
+        var group1 = await appDbContext1.StudentGroups.FirstOrDefaultAsync(x => x.Id == group.Id);
+        if (group1 != null)
+        {
+            group1.Name = group.Name;
+            group1.Description = group.Description;
+            group1.StartDate = group.StartDate;
+            group1.EndDate = group.EndDate;
+            group1.IsActive = group.IsActive;   
+        }
 
+        var res = await appDbContext1.SaveChangesAsync();
+        return res > 0;
+    }
 }
+
