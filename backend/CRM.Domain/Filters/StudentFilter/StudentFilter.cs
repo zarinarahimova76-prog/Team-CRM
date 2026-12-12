@@ -1,6 +1,9 @@
-﻿namespace CRM.Domain.Filters.StudentFilter;
+using System.ComponentModel.DataAnnotations;
 
-public class StudentFilter
+namespace CRM.Domain.Filters.StudentFilter;
+
+public sealed class StudentFilter
 {
-    public string? SearchTerm { get; set; }
+    [MaxLength(100)]
+    public string? SearchTerm { get; init; }
 }

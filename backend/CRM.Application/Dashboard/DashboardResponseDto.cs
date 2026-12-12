@@ -1,6 +1,6 @@
 namespace CRM.Application.Dashboard;
 
-/// <summary>Contains summary counts for the student management dashboard.</summary>
+/// <summary>Summary counts displayed on the student management dashboard.</summary>
 public sealed record DashboardResponseDto(
     int TotalStudents,
     int TotalGroups,

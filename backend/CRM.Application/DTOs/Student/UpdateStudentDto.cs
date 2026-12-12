@@ -1,26 +1,23 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace CRM.Application.DTOs.Student;
 
-public class UpdateStudentDto
+public sealed class UpdateStudentDto
 {
-    [Required]
-    [StringLength(100)]
-    public string FirstName { get; set; } = string.Empty;
+    [Required, StringLength(100)]
+    public string FirstName { get; init; } = string.Empty;
 
-    [Required]
-    [StringLength(100)]
-    public string LastName { get; set; } = string.Empty;
+    [Required, StringLength(100)]
+    public string LastName { get; init; } = string.Empty;
 
-    public DateOnly? DateOfBirth { get; set; }
+    public DateOnly? DateOfBirth { get; init; }
 
-    [EmailAddress]
-    public string? Email { get; set; }
+    [Required, EmailAddress, StringLength(256)]
+    public string Email { get; init; } = string.Empty;
 
-    [Required]
-    [Phone]
-    public string Phone { get; set; } = string.Empty;
+    [Required, Phone, StringLength(50)]
+    public string Phone { get; init; } = string.Empty;
 
     [Range(1, int.MaxValue)]
-    public int GroupId { get; set; }
+    public int GroupId { get; init; }
 }

@@ -5,13 +5,28 @@ namespace CRM.Domain.Interfaces;
 
 public interface IStudentRepository
 {
-    Task<(List<Student> Students, int TotalCount)> GetStudentsAsync(
+    Task<(IReadOnlyList<Students> Students, int TotalCount)> GetStudentsAsync(
         StudentFilter filter,
         int pageNumber,
-        int pageSize);
+        int pageSize,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken);
 
-    Task<Student?> GetStudentByIdAsync(int id);
-    Task<bool> AddStudentAsync(Student student);
-    Task<bool> UpdateStudentAsync(Student student);
-    Task<bool> DeleteStudentAsync(int id);
+    Task<Students?> GetStudentByIdAsync(
+        int id,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken);
+
+    Task<bool> GroupExistsAsync(int groupId, CancellationToken cancellationToken);
+
+    Task<bool> TeacherHasGroupAsync(Guid teacherUserId, int groupId, CancellationToken cancellationToken);
+
+    Task AddStudentAsync(Students student, CancellationToken cancellationToken);
+
+    Task SaveStudentAsync(Students student, CancellationToken cancellationToken);
+
+    Task<StudentMutationStatus> DeleteStudentAsync(
+        int id,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken);
 }
