@@ -17,4 +17,6 @@ public class Group
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public ICollection<Students> Students { get; set; } = new List<Students>();
+
+    public ICollection<TeacherGroup> TeacherGroups { get; set; } = new List<TeacherGroup>();
 }
