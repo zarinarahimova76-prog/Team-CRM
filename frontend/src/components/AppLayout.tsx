@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, Layers3, Settings, LogOut, Menu, X, Bell, Search, UserRound } from "lucide-react";
+import { LayoutDashboard, Users, Layers3, Settings, LogOut, Menu, X, Bell, Search, UserRound, BookOpen, ClipboardList, ChartNoAxesCombined } from "lucide-react";
 import { clearDemoUser, getDemoUser, getGroups, getStudents } from "../lib/storage";
 import type { Student, StudentGroup } from "../types";
+import { clearApiSession, getApiUser } from "../lib/api";
 
 type SearchResult = {
   id: string;
@@ -50,6 +51,9 @@ const navItems = [
   { to: "/", label: "Обзор", icon: LayoutDashboard, end: true },
   { to: "/students", label: "Студенты", icon: Users },
   { to: "/groups", label: "Группы", icon: Layers3 },
+  { to: "/subjects", label: "Предметы", icon: BookOpen },
+  { to: "/grades", label: "Журнал оценок", icon: ClipboardList },
+  { to: "/weekly-results", label: "Итоги недели", icon: ChartNoAxesCombined },
   { to: "/settings", label: "Настройки", icon: Settings }
 ];
 
@@ -60,7 +64,8 @@ export default function AppLayout() {
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const email = getDemoUser() ?? "admin@teamcrm.local";
+  const apiUser = getApiUser();
+  const email = apiUser?.email ?? getDemoUser() ?? "admin@teamcrm.local";
   const query = searchQuery.trim();
   const results = query
     ? [...findStudents(getStudents(), query), ...findGroups(getGroups(), query)].slice(0, 8)
@@ -92,6 +97,7 @@ export default function AppLayout() {
   }, []);
 
   function logout() {
+    clearApiSession();
     clearDemoUser();
     navigate("/login");
   }
@@ -117,7 +123,7 @@ export default function AppLayout() {
         </nav>
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon">✦</div><strong>Всё под контролем</strong><p>Управляйте учебным процессом в одном месте.</p></div>
-          <div className="profile-row"><div className="avatar avatar-purple">AD</div><div className="profile-copy"><strong>Администратор</strong><span>{email}</span></div><button className="icon-button logout-button" onClick={logout} title="Выйти"><LogOut size={17}/></button></div>
+          <div className="profile-row"><div className="avatar avatar-purple">{apiUser?.roles[0]?.slice(0,2).toUpperCase() ?? "AD"}</div><div className="profile-copy"><strong>{apiUser?.roles[0] ?? "Демо-администратор"}</strong><span>{email}</span></div><button className="icon-button logout-button" onClick={logout} title="Выйти"><LogOut size={17}/></button></div>
         </div>
       </aside>
       <main className="main-area">
