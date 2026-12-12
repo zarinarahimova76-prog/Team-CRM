@@ -1,77 +1,116 @@
 using CRM.Domain.Entities;
 using CRM.Domain.Filters.StudentFilter;
 using CRM.Domain.Interfaces;
-using CRM.Infrastructure.Data;
+using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace CRM.Infrastructure.Repositories;
 
-public class StudentRepository : IStudentRepository
+public sealed class StudentRepository(AppDbContext dbContext) : IStudentRepository
 {
-    private readonly AppDbContext _context;
-
-    public StudentRepository(AppDbContext context)
-    {
-        _context = context;
-    }
-
-    public async Task<(List<Student> Students, int TotalCount)> GetStudentsAsync(
+    public async Task<(IReadOnlyList<Students> Students, int TotalCount)> GetStudentsAsync(
         StudentFilter filter,
         int pageNumber,
-        int pageSize)
+        int pageSize,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken)
     {
-        var students = _context.Students.AsQueryable();
-
+        var query = ApplyAccessScope(dbContext.Students.AsNoTracking(), accessContext);
         if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
             var searchTerm = filter.SearchTerm.Trim();
-
-            students = students.Where(student =>
-                student.FirstName.Contains(searchTerm) ||
-                student.LastName.Contains(searchTerm) ||
-                student.Phone.Contains(searchTerm));
+            query = query.Where(student =>
+                student.FirstName.Contains(searchTerm)
+                || student.LastName.Contains(searchTerm)
+                || student.Phone.Contains(searchTerm));
         }
 
-        var totalCount = await students.CountAsync();
-
-        var result = await students
+        var totalCount = await query.CountAsync(cancellationToken);
+        var students = await query
             .OrderBy(student => student.LastName)
             .ThenBy(student => student.FirstName)
+            .ThenBy(student => student.Id)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
-        return (result, totalCount);
+        return (students, totalCount);
     }
 
-    public async Task<Student?> GetStudentByIdAsync(int id)
+    public Task<Students?> GetStudentByIdAsync(
+        int id,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken)
     {
-        return await _context.Students.FindAsync(id);
+        return ApplyAccessScope(dbContext.Students, accessContext)
+            .SingleOrDefaultAsync(student => student.Id == id, cancellationToken);
     }
 
-    public async Task<bool> AddStudentAsync(Student student)
+    public Task<bool> GroupExistsAsync(int groupId, CancellationToken cancellationToken)
     {
-        _context.Students.Add(student);
-        return await _context.SaveChangesAsync() > 0;
+        return dbContext.Groups.AnyAsync(group => group.Id == groupId, cancellationToken);
     }
 
-    public async Task<bool> UpdateStudentAsync(Student student)
+    public Task<bool> TeacherHasGroupAsync(
+        Guid teacherUserId,
+        int groupId,
+        CancellationToken cancellationToken)
     {
-        _context.Students.Update(student);
-        return await _context.SaveChangesAsync() > 0;
+        return dbContext.TeacherGroups.AnyAsync(
+            assignment => assignment.TeacherUserId == teacherUserId && assignment.GroupId == groupId,
+            cancellationToken);
     }
 
-    public async Task<bool> DeleteStudentAsync(int id)
+    public async Task AddStudentAsync(Students student, CancellationToken cancellationToken)
     {
-        var student = await _context.Students.FindAsync(id);
+        dbContext.Students.Add(student);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
 
-        if (student == null)
+    public Task SaveStudentAsync(Students student, CancellationToken cancellationToken)
+    {
+        return dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<StudentMutationStatus> DeleteStudentAsync(
+        int id,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken)
+    {
+        if (!CanManageStudents(accessContext.Role))
         {
-            return false;
+            return StudentMutationStatus.Forbidden;
         }
 
-        _context.Students.Remove(student);
-        await _context.SaveChangesAsync();
-        return true;
+        var student = await ApplyAccessScope(dbContext.Students, accessContext)
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (student is null)
+        {
+            return StudentMutationStatus.NotFound;
+        }
+
+        if (student.AppUserId is not null)
+        {
+            return StudentMutationStatus.IdentityAccountLinked;
+        }
+
+        dbContext.Students.Remove(student);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return StudentMutationStatus.Succeeded;
     }
+
+    private IQueryable<Students> ApplyAccessScope(IQueryable<Students> query, StudentAccessContext accessContext)
+    {
+        return accessContext.Role switch
+        {
+            StudentAccessRole.Admin => query,
+            StudentAccessRole.Teacher => query.Where(student => dbContext.TeacherGroups.Any(assignment =>
+                assignment.TeacherUserId == accessContext.UserId && assignment.GroupId == student.GroupId)),
+            StudentAccessRole.Student => query.Where(student => student.AppUserId == accessContext.UserId),
+            _ => query.Where(_ => false)
+        };
+    }
+
+    private static bool CanManageStudents(StudentAccessRole role) =>
+        role is StudentAccessRole.Admin or StudentAccessRole.Teacher;
 }

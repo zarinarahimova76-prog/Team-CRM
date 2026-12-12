@@ -3,6 +3,7 @@
 public class Student
 {
     public int Id { get; set; }
+
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public DateOnly? DateOfBirth { get; set; }
@@ -10,4 +11,6 @@ public class Student
     public string Phone { get; set; } = string.Empty;
     public int GroupId { get; set; }
     public Group? Group { get; set; }
+
+    public Guid? AppUserId { get; set; }
 }

@@ -1,10 +1,14 @@
-﻿namespace CRM.Application.DTOs.Student;
+namespace CRM.Application.DTOs.Student;
 
-public class PagedStudentsDto
+public sealed class PagedStudentsDto
 {
-    public List<StudentResponseDto> Students { get; set; } = new();
-    public int PageNumber { get; set; }
-    public int PageSize { get; set; }
-    public int TotalCount { get; set; }
-    public int TotalPages { get; set; }
+    public IReadOnlyList<StudentResponseDto> Students { get; init; } = Array.Empty<StudentResponseDto>();
+
+    public int PageNumber { get; init; }
+
+    public int PageSize { get; init; }
+
+    public int TotalCount { get; init; }
+
+    public int TotalPages { get; init; }
 }

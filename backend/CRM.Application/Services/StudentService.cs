@@ -1,124 +1,175 @@
 using CRM.Application.DTOs.Student;
 using CRM.Application.Interfaces;
 using CRM.Domain.Entities;
-using CRM.Domain.Filters.StudentFilter;
 using CRM.Domain.Interfaces;
-using Microsoft.Extensions.Caching.Memory;
+using CRM.Domain.Filters.StudentFilter;
 
 namespace CRM.Application.Services;
 
-public class StudentService : IStudentService
+public sealed class StudentService(IStudentRepository studentRepository) : IStudentService
 {
-    private readonly IStudentRepository _studentRepository;
-    private readonly IMemoryCache _cache;
-
-    public StudentService(IStudentRepository studentRepository, IMemoryCache cache)
-    {
-        _studentRepository = studentRepository;
-        _cache = cache;
-    }
-
-    public async Task<PagedStudentsDto> GetStudentsAsync(
-        string? searchTerm,
+    public async Task<PagedStudentsDto?> GetStudentsAsync(
+        StudentFilter filter,
         int pageNumber,
-        int pageSize)
+        int pageSize,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken)
     {
-        var filter = new StudentFilter { SearchTerm = searchTerm };
-        var result = await _studentRepository.GetStudentsAsync(filter, pageNumber, pageSize);
-        var studentDtos = new List<StudentResponseDto>();
-
-        foreach (var student in result.Students)
-        {
-            studentDtos.Add(ToResponseDto(student));
-        }
-
-        return new PagedStudentsDto
-        {
-            Students = studentDtos,
-            PageNumber = pageNumber,
-            PageSize = pageSize,
-            TotalCount = result.TotalCount,
-            TotalPages = (int)Math.Ceiling((double)result.TotalCount / pageSize)
-        };
-    }
-
-    public async Task<StudentResponseDto?> GetStudentByIdAsync(int id)
-    {
-        var cacheKey = "student_" + id;
-
-        if (_cache.TryGetValue(cacheKey, out StudentResponseDto? cachedStudent))
-        {
-            return cachedStudent;
-        }
-
-        var student = await _studentRepository.GetStudentByIdAsync(id);
-
-        if (student == null)
+        if (!CanManageStudents(accessContext.Role)
+            || pageNumber < 1
+            || pageSize is < 1 or > 100
+            || (long)(pageNumber - 1) * pageSize > int.MaxValue)
         {
             return null;
         }
 
-        var studentDto = ToResponseDto(student);
-        _cache.Set(cacheKey, studentDto, TimeSpan.FromMinutes(1));
-        return studentDto;
-    }
+        var result = await studentRepository.GetStudentsAsync(
+            filter,
+            pageNumber,
+            pageSize,
+            accessContext,
+            cancellationToken);
+        var totalPages = (int)Math.Ceiling((double)result.TotalCount / pageSize);
 
-    public async Task<bool> CreateStudentAsync(CreateStudentDto studentDto)
-    {
-        var student = new Student();
-        student.FirstName = studentDto.FirstName.Trim();
-        student.LastName = studentDto.LastName.Trim();
-        student.DateOfBirth = studentDto.DateOfBirth;
-        student.Email = studentDto.Email ?? string.Empty;
-        student.Phone = studentDto.Phone.Trim();
-        student.GroupId = studentDto.GroupId;
-
-        return await _studentRepository.AddStudentAsync(student);
-    }
-    public async Task<bool> UpdateStudentAsync(int id, UpdateStudentDto studentDto)
-    {
-        var student = await _studentRepository.GetStudentByIdAsync(id);
-
-        if (student == null)
+        return new PagedStudentsDto
         {
-            return false;
-        }
-
-        student.FirstName = studentDto.FirstName.Trim();
-        student.LastName = studentDto.LastName.Trim();
-        student.DateOfBirth = studentDto.DateOfBirth;
-        student.Email = studentDto.Email ?? string.Empty;
-        student.Phone = studentDto.Phone.Trim();
-        student.GroupId = studentDto.GroupId;
-
-        var updated = await _studentRepository.UpdateStudentAsync(student);
-        _cache.Remove("student_" + id);
-        return updated;
-    }
-
-    public async Task<bool> DeleteStudentAsync(int id)
-    {
-        var deleted = await _studentRepository.DeleteStudentAsync(id);
-
-        if (deleted)
-        {
-            _cache.Remove("student_" + id);
-        }
-
-        return deleted;
-    }
-
-    private StudentResponseDto ToResponseDto(Student student)
-    {
-        return new StudentResponseDto
-        {
-            Id = student.Id,
-            FirstName = student.FirstName,
-            LastName = student.LastName,
-            DateOfBirth = student.DateOfBirth,
-            Email = student.Email,
-            Phone = student.Phone,
-            GroupId = student.GroupId
+            Students = result.Students.Select(ToResponseDto).ToArray(),
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalCount = result.TotalCount,
+            TotalPages = totalPages
         };
     }
+
+    public async Task<StudentResponseDto?> GetStudentByIdAsync(
+        int id,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken)
+    {
+        if (!CanManageStudents(accessContext.Role))
+        {
+            return null;
+        }
+
+        var student = await studentRepository.GetStudentByIdAsync(id, accessContext, cancellationToken);
+        return student is null ? null : ToResponseDto(student);
+    }
+
+    public async Task<StudentOperationResult<StudentResponseDto>> CreateStudentAsync(
+        CreateStudentDto request,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken)
+    {
+        if (!CanManageStudents(accessContext.Role))
+        {
+            return StudentOperationResult<StudentResponseDto>.Failure(StudentOperationStatus.Forbidden);
+        }
+
+        var groupStatus = await ValidateGroupAccessAsync(request.GroupId, accessContext, cancellationToken);
+        if (groupStatus is not null)
+        {
+            return StudentOperationResult<StudentResponseDto>.Failure(groupStatus.Value);
+        }
+
+        var student = new Students
+        {
+            FirstName = request.FirstName.Trim(),
+            LastName = request.LastName.Trim(),
+            DateOfBirth = request.DateOfBirth,
+            Email = request.Email.Trim(),
+            Phone = request.Phone.Trim(),
+            GroupId = request.GroupId
+        };
+
+        await studentRepository.AddStudentAsync(student, cancellationToken);
+        return StudentOperationResult<StudentResponseDto>.Success(ToResponseDto(student));
+    }
+
+    public async Task<StudentOperationResult<StudentResponseDto>> UpdateStudentAsync(
+        int id,
+        UpdateStudentDto request,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken)
+    {
+        if (!CanManageStudents(accessContext.Role))
+        {
+            return StudentOperationResult<StudentResponseDto>.Failure(StudentOperationStatus.Forbidden);
+        }
+
+        var student = await studentRepository.GetStudentByIdAsync(id, accessContext, cancellationToken);
+        if (student is null)
+        {
+            return StudentOperationResult<StudentResponseDto>.Failure(StudentOperationStatus.NotFound);
+        }
+
+        var groupStatus = await ValidateGroupAccessAsync(request.GroupId, accessContext, cancellationToken);
+        if (groupStatus is not null)
+        {
+            return StudentOperationResult<StudentResponseDto>.Failure(groupStatus.Value);
+        }
+
+        student.FirstName = request.FirstName.Trim();
+        student.LastName = request.LastName.Trim();
+        student.DateOfBirth = request.DateOfBirth;
+        student.Email = request.Email.Trim();
+        student.Phone = request.Phone.Trim();
+        student.GroupId = request.GroupId;
+
+        await studentRepository.SaveStudentAsync(student, cancellationToken);
+        return StudentOperationResult<StudentResponseDto>.Success(ToResponseDto(student));
+    }
+
+    public async Task<StudentOperationResult<bool>> DeleteStudentAsync(
+        int id,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken)
+    {
+        if (!CanManageStudents(accessContext.Role))
+        {
+            return StudentOperationResult<bool>.Failure(StudentOperationStatus.Forbidden);
+        }
+
+        var status = await studentRepository.DeleteStudentAsync(id, accessContext, cancellationToken);
+        return status switch
+        {
+            StudentMutationStatus.Succeeded => StudentOperationResult<bool>.Success(true),
+            StudentMutationStatus.NotFound => StudentOperationResult<bool>.Failure(StudentOperationStatus.NotFound),
+            StudentMutationStatus.IdentityAccountLinked => StudentOperationResult<bool>.Failure(StudentOperationStatus.IdentityAccountLinked),
+            StudentMutationStatus.Forbidden => StudentOperationResult<bool>.Failure(StudentOperationStatus.Forbidden),
+            _ => StudentOperationResult<bool>.Failure(StudentOperationStatus.NotFound)
+        };
+    }
+
+    private async Task<StudentOperationStatus?> ValidateGroupAccessAsync(
+        int groupId,
+        StudentAccessContext accessContext,
+        CancellationToken cancellationToken)
+    {
+        if (!await studentRepository.GroupExistsAsync(groupId, cancellationToken))
+        {
+            return StudentOperationStatus.GroupNotFound;
+        }
+
+        if (accessContext.Role == StudentAccessRole.Teacher
+            && !await studentRepository.TeacherHasGroupAsync(accessContext.UserId, groupId, cancellationToken))
+        {
+            return StudentOperationStatus.Forbidden;
+        }
+
+        return null;
+    }
+
+    private static bool CanManageStudents(StudentAccessRole role) =>
+        role is StudentAccessRole.Admin or StudentAccessRole.Teacher;
+
+    private static StudentResponseDto ToResponseDto(Students student) => new()
+    {
+        Id = student.Id,
+        FirstName = student.FirstName,
+        LastName = student.LastName,
+        DateOfBirth = student.DateOfBirth,
+        Email = student.Email,
+        Phone = student.Phone,
+        GroupId = student.GroupId
+    };
 }
