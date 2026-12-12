@@ -1,4 +1,5 @@
 using CRM.Application.Authentication;
+using CRM.Application.Dashboard;
 using CRM.Application.DTOs.Grade;
 using CRM.Application.Interfaces;
 using CRM.Application.Services;
@@ -8,6 +9,7 @@ using CRM.Infrastructure.Identity;
 using CRM.Infrastructure.Persistence;
 using CRM.Infrastructure.Repositories;
 using CRM.Infrastructure.Security;
+using CRM.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -65,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<IDailyGradeRepository, DailyGradeRepository>();
         services.AddScoped<ISubjectService, SubjectService>();
         services.AddScoped<IDailyGradeService, DailyGradeService>();
+        services.AddScoped<IDashboardService, DashboardService>();
         services.AddHostedService<IdentityBootstrapService>();
 
         return services;
