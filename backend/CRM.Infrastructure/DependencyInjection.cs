@@ -1,4 +1,5 @@
 using CRM.Application.Authentication;
+using CRM.Application.DTOs.Grade;
 using CRM.Application.Interfaces;
 using CRM.Application.Services;
 using CRM.Domain.Interfaces;
@@ -60,6 +61,10 @@ public static class DependencyInjection
         services.AddScoped<IGroupQueryService, GroupQueryService>();
         services.AddScoped<IStudentRepository, StudentRepository>();
         services.AddScoped<IStudentService, StudentService>();
+        services.AddScoped<ISubjectRepository, SubjectRepository>();
+        services.AddScoped<IDailyGradeRepository, DailyGradeRepository>();
+        services.AddScoped<ISubjectService, SubjectService>();
+        services.AddScoped<IDailyGradeService, DailyGradeService>();
         services.AddHostedService<IdentityBootstrapService>();
 
         return services;

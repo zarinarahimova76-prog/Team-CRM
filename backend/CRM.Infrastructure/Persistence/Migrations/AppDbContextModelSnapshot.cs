@@ -22,6 +22,61 @@ namespace CRM.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CRM.Domain.Entities.DailyGrade", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TeacherUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId", "Date");
+
+                    b.HasIndex("TeacherUserId", "Date");
+
+                    b.HasIndex("StudentId", "SubjectId", "Date")
+                        .IsUnique();
+
+                    b.HasIndex("SubjectId", "GroupId", "TeacherUserId");
+
+                    b.ToTable("DailyGrades", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DailyGrades_Date_Monday_To_Saturday", "EXTRACT(ISODOW FROM \"Date\") BETWEEN 1 AND 6");
+
+                            t.HasCheckConstraint("CK_DailyGrades_Score_Range", "\"Score\" >= 0 AND \"Score\" <= 5");
+                        });
+                });
+
             modelBuilder.Entity("CRM.Domain.Entities.Group", b =>
                 {
                     b.Property<int>("Id")
@@ -138,6 +193,46 @@ namespace CRM.Infrastructure.Persistence.Migrations
                     b.HasIndex("GroupId");
 
                     b.ToTable("Students", (string)null);
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.Subject", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("TeacherUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherUserId");
+
+                    b.HasIndex("GroupId", "Name");
+
+                    b.HasIndex("TeacherUserId", "GroupId");
+
+                    b.ToTable("Subjects", (string)null);
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.TeacherGroup", b =>
@@ -350,6 +445,40 @@ namespace CRM.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("CRM.Domain.Entities.DailyGrade", b =>
+                {
+                    b.HasOne("CRM.Domain.Entities.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CRM.Domain.Entities.Students", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CRM.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CRM.Domain.Entities.Subject", "Subject")
+                        .WithMany("DailyGrades")
+                        .HasForeignKey("SubjectId", "GroupId", "TeacherUserId")
+                        .HasPrincipalKey("Id", "GroupId", "TeacherUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Subject");
+                });
+
             modelBuilder.Entity("CRM.Domain.Entities.StudentRegistrationInvite", b =>
                 {
                     b.HasOne("CRM.Infrastructure.Identity.AppUser", null)
@@ -377,6 +506,29 @@ namespace CRM.Infrastructure.Persistence.Migrations
                     b.HasOne("CRM.Domain.Entities.Group", "Group")
                         .WithMany("Students")
                         .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.Subject", b =>
+                {
+                    b.HasOne("CRM.Domain.Entities.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CRM.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CRM.Domain.Entities.TeacherGroup", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherUserId", "GroupId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -456,6 +608,11 @@ namespace CRM.Infrastructure.Persistence.Migrations
                     b.Navigation("Students");
 
                     b.Navigation("TeacherGroups");
+                });
+
+            modelBuilder.Entity("CRM.Domain.Entities.Subject", b =>
+                {
+                    b.Navigation("DailyGrades");
                 });
 #pragma warning restore 612, 618
         }

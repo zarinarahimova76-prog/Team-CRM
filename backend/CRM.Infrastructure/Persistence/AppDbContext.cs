@@ -17,6 +17,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<StudentRegistrationInvite> StudentRegistrationInvites => Set<StudentRegistrationInvite>();
 
+    public DbSet<Subject> Subjects => Set<Subject>();
+
+    public DbSet<DailyGrade> DailyGrades => Set<DailyGrade>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -74,6 +78,68 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne<AppUser>()
                 .WithMany()
                 .HasForeignKey(invite => invite.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Subject>(entity =>
+        {
+            entity.ToTable("Subjects");
+            entity.HasKey(subject => subject.Id);
+            entity.Property(subject => subject.Name).HasMaxLength(200).IsRequired();
+            entity.Property(subject => subject.Description).HasMaxLength(2000);
+            entity.Property(subject => subject.CreatedAtUtc).IsRequired();
+            entity.Property(subject => subject.UpdatedAtUtc).IsRequired();
+            entity.HasAlternateKey(subject => new { subject.Id, subject.GroupId, subject.TeacherUserId });
+            entity.HasIndex(subject => new { subject.GroupId, subject.Name });
+            entity.HasIndex(subject => subject.TeacherUserId);
+            entity.HasOne(subject => subject.Group)
+                .WithMany()
+                .HasForeignKey(subject => subject.GroupId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(subject => subject.TeacherUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<TeacherGroup>()
+                .WithMany()
+                .HasForeignKey(subject => new { subject.TeacherUserId, subject.GroupId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<DailyGrade>(entity =>
+        {
+            entity.ToTable("DailyGrades", table =>
+            {
+                table.HasCheckConstraint("CK_DailyGrades_Score_Range", "\"Score\" >= 0 AND \"Score\" <= 5");
+                table.HasCheckConstraint(
+                    "CK_DailyGrades_Date_Monday_To_Saturday",
+                    "EXTRACT(ISODOW FROM \"Date\") BETWEEN 1 AND 6");
+            });
+            entity.HasKey(grade => grade.Id);
+            entity.Property(grade => grade.Date).IsRequired();
+            entity.Property(grade => grade.Score).IsRequired();
+            entity.Property(grade => grade.Comment).HasMaxLength(2000);
+            entity.Property(grade => grade.CreatedAtUtc).IsRequired();
+            entity.Property(grade => grade.UpdatedAtUtc).IsRequired();
+            entity.HasIndex(grade => new { grade.StudentId, grade.SubjectId, grade.Date }).IsUnique();
+            entity.HasIndex(grade => new { grade.GroupId, grade.Date });
+            entity.HasIndex(grade => new { grade.TeacherUserId, grade.Date });
+            entity.HasOne(grade => grade.Student)
+                .WithMany()
+                .HasForeignKey(grade => grade.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(grade => grade.Subject)
+                .WithMany(subject => subject.DailyGrades)
+                .HasForeignKey(grade => new { grade.SubjectId, grade.GroupId, grade.TeacherUserId })
+                .HasPrincipalKey(subject => new { subject.Id, subject.GroupId, subject.TeacherUserId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(grade => grade.Group)
+                .WithMany()
+                .HasForeignKey(grade => grade.GroupId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(grade => grade.TeacherUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }
