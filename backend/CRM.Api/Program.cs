@@ -7,7 +7,6 @@ using CRM.Infrastructure.Auth;
 using CRM.Infrastructure.Data;
 using CRM.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
